@@ -1,57 +1,89 @@
 # MovieStream BD API v2
 
-Separate Node.js/Express API with catalog metadata, seasons, episode metadata, server/mirror URLs and download URLs.
+A Node.js/Express REST API for a movie and series catalog. It imports public WordPress catalog metadata and inspects each title page for player, download and static season/episode data.
 
-## Install and run
+## Install
 ```bash
+git clone https://github.com/shehabkabir394-collab/new.git
+cd new
 npm install
 cp .env.example .env
-# Edit .env and set a long private API_KEY
+# Edit .env and set API_KEY
 npm start
-```
-Local health check: `http://localhost:3000/api/v1/health`
+``
 
-## Full import
-Import movie catalog pages:
-```bash
-curl -X POST "http://localhost:3000/api/v1/admin/import?type=movie&pages=2&per_page=20&full=true" -H "x-api-key: YOUR_API_KEY"
-```
-Import TV series pages:
-```bash
-curl -X POST "http://localhost:3000/api/v1/admin/import?type=series&pages=2&per_page=20&full=true" -H "x-api-key: YOUR_API_KEY"
-```
-Set `full=false` to import catalog metadata only. `pages` max is 10 per request and `per_page` max is 100. Import in smaller batches to avoid source rate limits.
+Health: `/api/v1/health`  
+Endpoint index: `/api/v1`
 
-The full importer:
-- Reads WordPress public catalog fields and embedded featured images.
-- Fetches each item's public page.
-- Reads `.btn-server[data-url]` player button URLs and download anchors.
-- Attempts to parse a static `seasonsData` JavaScript literal using Acorn without executing remote JavaScript.
-- Stores URLs as supplied by the source. It does not proxy or download the video files.
+## Read endpoints (website integration)
+All read endpoints are public by default. If you want to restrict them, add an auth middleware before the routes and use a server-side proxy in your frontend. Never expose an admin credential.
 
-Important: A site's page can generate episode data through runtime JavaScript or protected requests. In that case the generic parser may not see every episode; the parser reports no guarantee of completeness. A source-specific parser may be needed.
-
-## Read endpoints
 - `GET /api/v1/health`
-- `GET /api/v1/movies?page=1&per_page=20`
+- `GET /api/v1/movies?page=1&per_page=20&q=batman`
 - `GET /api/v1/movies/:id`
-- `GET /api/v1/series?page=1&per_page=20`
+- `GET /api/v1/movie/:id/servers`
+- `GET /api/v1/movie/:id/downloads`
+- `GET /api/v1/series?page=1&per_page=20&q=dark`
 - `GET /api/v1/series/:id`
 - `GET /api/v1/series/:id/seasons`
-- `GET /api/v1/genres`
+- `GET /api/v1/series/:id/episodes?season=1`
+- `GET /api/v1/series/:id/servers`
+- `GET /api/v1/series/:id/downloads`
+- `GET /api/v1/catalog/:type/:id` where type is movie or series
+- `GET /api/v1/catalog/:type/:id/seasons`
+- `GET /api/v1/catalog/:type/:id/episodes?season=1`
+- `GET /api/v1/catalog/:type/:id/servers`
+- `GET /api/v1/catalog/:type/:id/downloads`
 - `GET /api/v1/search?q=keyword`
+- `GET /api/v1/genres`
+- `GET /api/v1/categories`
+- `GET /api/v1/years`
 
-## Render
-1. Push this folder to a new GitHub repository.
-2. Create a Render Web Service and connect the repository.
-3. Build command: `npm install`
-4. Start command: `npm start`
-5. Add environment variables from `.env.example`.
-6. Attach a persistent disk mounted at `/var/data`; keep `DATA_FILE=/var/data/db.json`.
-7. Set `API_KEY` to a strong secret. Never put this key in frontend JavaScript.
+List endpoints return paginated JSON. Movie and series detail responses include metadata, poster, description, player servers, downloads and (for series) seasons/episodes when the source page contains those fields.
 
-## cPanel
-Create a separate Node.js application folder/app. Startup file: `server.js`. Run NPM install from the cPanel Node.js app interface and configure environment variables there.
+## Import catalog
+The import endpoint is protected by `x-api-key` using `API_KEY`.
 
-## Security / permissions
-Only import and republish streams, downloads, artwork and metadata that you own or have explicit permission to redistribute. Keep admin key private, use HTTPS, and restrict CORS to your own site.
+Import movies:
+```bash
+curl -X POST "https://YOUR-API.onrender.com/api/v1/admin/import?type=movie&pages=10&per_page=50&full=true" -H "x-api-key: YOUR_API_KEY"
+```
+Import series:
+```bash
+curl -X POST "https://YOUR-API.onrender.com/api/v1/admin/import?type=series&pages=10&per_page=50&full=true" -H "x-api-key: YOUR_API_KEY"
+```
+
+- `pages` maximum is 10 per request; continue with additional requests as needed.
+- `per_page` maximum is 100.
+- `full=true` fetches each title page to parse player/download and static season/episode data.
+- `full=false` imports catalog metadata only.
+- Import movies and series separately.
+- The source can throttle or block requests; use small batches and respect its terms.
+
+## Use from another website
+If the other website can call the API directly, fetch its public read endpoints:
+```js
+const API_BASE = "https://YOUR-API.onrender.com";
+
+async function getMovies(page = 1) {
+  const response = await fetch(`${API_BASE}/api/v1/movies?page=${page}&per_page=20`);
+  if (!response.ok) throw new Error("Movie API request failed");
+  return response.json();
+}
+```
+Example player data:
+```js
+const detail = await fetch(`${API_BASE}/api/v1/series/SERIES_ID`).then(r => r.json());
+// detail.result.seasons[].episodes[].servers[]
+```
+
+## Render deployment
+1. Create a Render Web Service from this repository.
+2. Build command: `npm install`; Start command: `npm start`.
+3. Add variables from `.env.example` in Render Environment.
+4. Deploy and test `/api/v1/health`.
+
+**Storage warning:** this version writes to a local JSON file. Render Free filesystems are ephemeral; imported catalog data can be lost after restart/redeploy. For persistent production storage, attach a persistent disk (paid) or migrate storage to a managed database such as Supabase. Do not assume free Render storage is permanent.
+
+## Parsing limitations and rights
+The importer does not execute remote JavaScript. It parses server buttons and static `seasonsData` literals found in the page HTML. If episodes/players are generated later by browser JavaScript or a protected API call, a source-specific parser is needed. Missing episodes are not fabricated. Only import or republish media links, artwork and metadata that you have permission to use.
