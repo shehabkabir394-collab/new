@@ -335,6 +335,82 @@ app.post("/api/v1/admin/import", auth, async (req, res) => {
   });
 });
 
+
+// Extra integration endpoints for website clients.
+function findCatalogItem(type, id) {
+  const d = readDB();
+  const arr = type === "movie" ? d.movies : type === "series" ? d.series : [...d.movies, ...d.series];
+  return arr.find(x => String(x.id) === String(id) || String(x.slug || "").toLowerCase() === String(id).toLowerCase());
+}
+app.get("/api/v1/categories", (_req, res) => {
+  const d = readDB();
+  const all = [...d.movies, ...d.series].flatMap(x => x.genres || []);
+  const unique = new Map(all.map(g => [String(g.id || g.name), g]));
+  res.json({ ok: true, results: [...unique.values()] });
+});
+app.get("/api/v1/years", (_req, res) => {
+  const d = readDB();
+  const all = [...d.movies, ...d.series].flatMap(x => x.years || []);
+  const unique = new Map(all.map(y => [String(y.id || y.name), y]));
+  res.json({ ok: true, results: [...unique.values()] });
+});
+app.get("/api/v1/movie/:id/servers", (req, res) => {
+  const x = findCatalogItem("movie", req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Movie not found." });
+  res.json({ ok:true, movieId:x.id, results:x.servers || [] });
+});
+app.get("/api/v1/movie/:id/downloads", (req, res) => {
+  const x = findCatalogItem("movie", req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Movie not found." });
+  res.json({ ok:true, movieId:x.id, results:x.downloads || [] });
+});
+app.get("/api/v1/series/:id/episodes", (req, res) => {
+  const x = findCatalogItem("series", req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Series not found." });
+  const seasons = x.seasons || [];
+  const seasonNo = req.query.season;
+  const selected = seasonNo ? seasons.filter(s => String(s.id) === String(seasonNo) || String(s.title).toLowerCase() === ("season " + seasonNo).toLowerCase()) : seasons;
+  res.json({ ok:true, seriesId:x.id, results:selected.flatMap(s => (s.episodes || []).map(ep => ({...ep, seasonId:s.id, seasonTitle:s.title}))) });
+});
+app.get("/api/v1/series/:id/servers", (req, res) => {
+  const x = findCatalogItem("series", req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Series not found." });
+  res.json({ ok:true, seriesId:x.id, results:x.servers || [] });
+});
+app.get("/api/v1/series/:id/downloads", (req, res) => {
+  const x = findCatalogItem("series", req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Series not found." });
+  res.json({ ok:true, seriesId:x.id, results:x.downloads || [] });
+});
+app.get("/api/v1/catalog/:type/:id", (req, res) => {
+  const x = findCatalogItem(req.params.type, req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Catalog item not found." });
+  res.json({ ok:true, result:x });
+});
+app.get("/api/v1/catalog/:type/:id/seasons", (req, res) => {
+  const x = findCatalogItem("series", req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Series not found." });
+  res.json({ ok:true, seriesId:x.id, results:x.seasons || [] });
+});
+app.get("/api/v1/catalog/:type/:id/episodes", (req, res) => {
+  const x = findCatalogItem("series", req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Series not found." });
+  const seasons = x.seasons || [];
+  const seasonNo = req.query.season;
+  const selected = seasonNo ? seasons.filter(s => String(s.id) === String(seasonNo) || String(s.title).toLowerCase() === ("season " + seasonNo).toLowerCase()) : seasons;
+  res.json({ ok:true, results:selected.flatMap(s => (s.episodes || []).map(ep => ({...ep, seasonId:s.id, seasonTitle:s.title}))) });
+});
+app.get("/api/v1/catalog/:type/:id/servers", (req, res) => {
+  const x = findCatalogItem(req.params.type, req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Catalog item not found." });
+  res.json({ ok:true, results:x.servers || [] });
+});
+app.get("/api/v1/catalog/:type/:id/downloads", (req, res) => {
+  const x = findCatalogItem(req.params.type, req.params.id);
+  if (!x) return res.status(404).json({ ok:false, error:"Catalog item not found." });
+  res.json({ ok:true, results:x.downloads || [] });
+});
+
 app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(500).json({ ok: false, error: "Internal server error." });
