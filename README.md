@@ -23,26 +23,29 @@ All read endpoints are public by default. If you want to restrict them, add an a
 - `GET /api/v1/movies/:id`
 - `GET /api/v1/movie/:id/servers`
 - `GET /api/v1/movie/:id/downloads`
+- `GET /api/v1/movie/:id/related`
 - `GET /api/v1/series?page=1&per_page=20&q=dark`
 - `GET /api/v1/series/:id`
 - `GET /api/v1/series/:id/seasons`
 - `GET /api/v1/series/:id/episodes?season=1`
 - `GET /api/v1/series/:id/servers`
 - `GET /api/v1/series/:id/downloads`
+- `GET /api/v1/series/:id/related`
 - `GET /api/v1/catalog/:type/:id` where type is movie or series
 - `GET /api/v1/catalog/:type/:id/seasons`
 - `GET /api/v1/catalog/:type/:id/episodes?season=1`
 - `GET /api/v1/catalog/:type/:id/servers`
 - `GET /api/v1/catalog/:type/:id/downloads`
+- `GET /api/v1/catalog/:type/:id/related`
 - `GET /api/v1/search?q=keyword`
 - `GET /api/v1/genres`
 - `GET /api/v1/categories`
 - `GET /api/v1/years`
 
-List endpoints return paginated JSON. Movie and series detail responses include metadata, poster, description, player servers, downloads and (for series) seasons/episodes when the source page contains those fields.
+List endpoints return paginated JSON. Movie and series detail responses include metadata (`releaseYear`, `rating`, `runtime`, `cast`, `director`, `language`, `quality`, `backdrop`, `contentType`), poster, description, player servers, validated downloads, `related` items, and (for series) seasons/episodes when the source page contains those fields.
 
-## Import catalog
-The import endpoint is protected by `x-api-key` using `API_KEY`.
+## Import & Migration
+Admin endpoints are protected by `x-api-key` using `API_KEY`.
 
 Import movies:
 ```bash
@@ -52,6 +55,16 @@ Import series:
 ```bash
 curl -X POST "https://YOUR-API.onrender.com/api/v1/admin/import?type=series&pages=10&per_page=50&full=true" -H "x-api-key: YOUR_API_KEY"
 ```
+Clean up old invalid downloads, deduplicate entries, and create a pre-migration backup:
+```bash
+npm run migrate
+# or via API:
+curl -X POST "https://YOUR-API.onrender.com/api/v1/admin/migrate" -H "x-api-key: YOUR_API_KEY"
+```
+Backup & restore endpoints:
+- `POST /api/v1/admin/backup`
+- `GET /api/v1/admin/backups`
+- `POST /api/v1/admin/restore` (`{ "backupFile": "db-...json" }`)
 
 - `pages` maximum is 10 per request; continue with additional requests as needed.
 - `per_page` maximum is 100.

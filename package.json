@@ -5,7 +5,11 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "build": "node --check server.js",
+    "lint": "node --check server.js && node --check src/db/adapter.js && node --check src/parsers/mediaParser.js && node --check src/services/importService.js && node --check src/services/migrationService.js && node --check src/middleware/security.js && node --check scripts/migrate-db.js",
+    "migrate": "node scripts/migrate-db.js",
+    "test": "node --test tests/api.test.js"
   },
   "engines": {
     "node": ">=20"
