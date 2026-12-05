@@ -100,3 +100,31 @@ const detail = await fetch(`${API_BASE}/api/v1/series/SERIES_ID`).then(r => r.js
 
 ## Parsing limitations and rights
 The importer does not execute remote JavaScript. It parses server buttons and static `seasonsData` literals found in the page HTML. If episodes/players are generated later by browser JavaScript or a protected API call, a source-specific parser is needed. Missing episodes are not fabricated. Only import or republish media links, artwork and metadata that you have permission to use.
+
+## Live MovieBox upstream wrapper
+
+This provider forwards requests to the configured MovieBox web BFF host and returns the upstream JSON. It does not import catalog records into the local JSON database.
+
+Base path: `/api/v1/moviebox`
+
+- `GET /health`
+- `GET /home?host=movie-box.co`
+- `POST /search` body: `{"keyword":"Inception","page":1,"perPage":24,"subjectType":0}`
+- `POST /search-suggest` body: `{"keyword":"Squid","perPage":10}`
+- `GET /hot-search`
+- `GET /trending?page=1&perPage=28`
+- `GET /ranking?id=872031290915189720&page=1&perPage=20`
+- `POST /filter` body: `{"page":1,"perPage":24,"channelId":1,"genre":"Action","country":"India","year":"2026","sort":"Latest"}`
+- `GET /filter-options`
+- `GET /platform?platform=Netflix&page=1&perPage=6` (provider limit: 6)
+- `GET /detail?detailPath=<slug>&subjectId=<id>`
+- `GET /play?subjectId=<id>&detailPath=<slug>&se=0&ep=0`
+- `GET /captions?id=<streamId>&subjectId=<id>&detailPath=<slug>`
+- `GET /related?subjectId=<id>&page=1&perPage=18`
+- `GET /comments?id=<subjectId>&page=0&perPage=20`
+- `GET /staff?staffId=<id>&page=1&perPage=24` or `action=info`
+- `GET /upcoming?page=1&perPage=24`
+- `GET /tabs`
+- `GET /sports/matches`, `GET /sports/leagues`
+
+The wrapper generates the timestamp/reversed-timestamp MD5 client token described in the integration notes. It deliberately does not set restriction-override headers. Playback returns the provider's JSON response and stream references; it does not bypass DRM, paywalls, geo/access controls, or provider restrictions. Provider endpoints and response fields can change; verify each route against an account/access method you are authorized to use.
