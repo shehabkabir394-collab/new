@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const { createMovieBoxRouter } = require("./src/providers/moviebox");
 const cors = require("cors");
 const { cleanText, pageNum, paginate } = require("./src/utils/text");
 const { createDatabaseAdapter } = require("./src/db/adapter");
@@ -62,6 +63,9 @@ function createApp(options = {}) {
   );
 
   app.use("/api/v1", publicLimiter);
+
+  app.use("/api/v1/moviebox", createMovieBoxRouter(config.fetchImpl));
+
 
   function readDB() {
     return adapter.read();
